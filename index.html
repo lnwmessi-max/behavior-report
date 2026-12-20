@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบบันทึกและรายงานพฤติกรรมนักเรียน — โรงเรียนราชานุเคราะห์</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- แถบแจ้งเตือนโหมดข้อมูลจำลอง -->
+  <div id="mock-banner" class="mock-banner no-print" hidden>
+    <div class="container mock-banner-inner">
+      <span>
+        <strong>โหมดทดสอบ (Mock Data):</strong> ยังไม่ได้ตั้งค่า <code>API_URL</code> ใน <code>config.js</code> —
+        ทดสอบผู้ปกครองด้วยรหัส <code>1436</code>, <code>1674</code> หรือเข้าสู่ระบบครูด้วย <code>admin</code> / <code>1234</code> (ทดสอบบันทึกพฤติกรรมและสร้างรายงานส่ง LINE ได้จริง)
+      </span>
+    </div>
+  </div>
+
+  <!-- ส่วนหัวเว็บไซต์ -->
+  <header class="site-header no-print">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-badge">
+          <img id="header-school-logo" class="brand-logo" src="logo.png" alt="ตราโรงเรียนราชานุเคราะห์">
+        </div>
+        <div>
+          <h1 class="brand-title">ระบบบันทึกและรายงานพฤติกรรมนักเรียน</h1>
+          <p class="brand-subtitle" id="header-school-name">โรงเรียนราชานุเคราะห์ สำนักงานเขตพื้นที่การศึกษาประถมศึกษาพะเยา เขต 2</p>
+        </div>
+      </div>
+
+      <!-- แถบผู้ใช้ฝั่งครู -->
+      <div id="teacher-nav" class="teacher-nav" hidden>
+        <div class="teacher-profile">
+          <img id="teacher-avatar" class="teacher-avatar" src="" alt="" hidden>
+          <span id="teacher-avatar-fallback" class="teacher-avatar-fallback" aria-hidden="true">ค</span>
+          <div class="teacher-meta">
+            <span class="teacher-role">ครู / ผู้ดูแลระบบ</span>
+            <strong id="teacher-display-name" class="teacher-name">-</strong>
+          </div>
+        </div>
+        <a id="btn-district-portal" class="btn btn-outline btn-sm" href="#" target="_blank" rel="noopener noreferrer" hidden>
+          🔗 พะเยาทูแคร์
+        </a>
+        <button type="button" id="btn-refresh-dashboard" class="btn btn-outline btn-sm" title="โหลดข้อมูลล่าสุด">
+          รีเฟรช
+        </button>
+        <button type="button" id="btn-logout" class="btn btn-danger-outline btn-sm">
+          ออกจากระบบ
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content no-print">
+    <!-- =========================================================
+         ส่วนที่ 1: หน้าแรก (ตรวจสอบคะแนนผู้ปกครอง / เข้าสู่ระบบครู)
+         ========================================================= -->
+    <section id="home-section" class="home-section">
+      <div class="tabs-shell">
+        <div class="tablist" role="tablist" aria-label="เลือกโหมดการใช้งาน">
+          <button type="button" id="tab-public" class="tab-btn" role="tab" aria-selected="true" tabindex="0" data-tab="public">
+            <span class="tab-icon" aria-hidden="true">🔍</span>
+            ตรวจสอบคะแนน (ผู้ปกครอง / นักเรียน)
+          </button>
+          <button type="button" id="tab-teacher" class="tab-btn" role="tab" aria-selected="false" tabindex="-1" data-tab="teacher">
+            <span class="tab-icon" aria-hidden="true">🔐</span>
+            เข้าสู่ระบบครู / ผู้ดูแล
+          </button>
+        </div>
+
+        <!-- แท็บที่ 1: ผู้ปกครอง / นักเรียน -->
+        <div id="panel-public" role="tabpanel" aria-labelledby="tab-public">
+          <div class="tab-panel-body">
+            <div class="card search-hero-card">
+              <h2 class="section-heading">ตรวจสอบคะแนนพฤติกรรมนักเรียน</h2>
+              <p class="section-desc">
+                กรอกรหัสประจำตัวนักเรียนเพื่อดูคะแนนคงเหลือและประวัติความดี/ความผิดรายบุคคล (คะแนนตั้งต้น 100 คะแนน)
+              </p>
+
+              <form id="public-search-form" class="public-search-form" novalidate>
+                <div class="input-group">
+                  <label for="public-student-id" class="sr-only">รหัสประจำตัวนักเรียน</label>
+                  <input
+                    type="text"
+                    id="public-student-id"
+                    name="studentId"
+                    class="form-input form-input-lg"
+                    placeholder="กรอกรหัสประจำตัวนักเรียน เช่น 1436"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    required
+                  >
+                  <button type="submit" id="btn-public-search" class="btn btn-primary btn-lg">
+                    ตรวจสอบคะแนน
+                  </button>
+                </div>
+              </form>
+
+              <div id="mock-sample-chips" class="sample-chips" hidden>
+                <span class="sample-label">ตัวอย่างรหัสทดสอบ:</span>
+                <button type="button" class="chip-btn" data-sample-id="1436">1436 (กลุ่มปกติ)</button>
+                <button type="button" class="chip-btn" data-sample-id="1674">1674 (กลุ่มเฝ้าระวัง)</button>
+                <button type="button" class="chip-btn" data-sample-id="1502">1502 (ต้องดูแลพิเศษ)</button>
+              </div>
+
+              <div id="public-error" class="alert alert-error" role="alert" hidden></div>
+            </div>
+
+            <!-- ผลลัพธ์คะแนนฝั่งผู้ปกครอง -->
+            <div id="public-result" class="public-result" hidden>
+              <div class="card student-header-card">
+                <div class="student-identity">
+                  <div>
+                    <div class="student-eyebrow">ข้อมูลนักเรียน</div>
+                    <h3 id="pub-student-name" class="student-fullname">-</h3>
+                    <div class="student-submeta">
+                      <span>รหัสประจำตัว: <strong id="pub-student-id">-</strong></span>
+                      <span class="dot-sep" aria-hidden="true">•</span>
+                      <span>ระดับชั้น: <strong id="pub-student-grade">-</strong></span>
+                    </div>
+                  </div>
+                  <div class="student-header-actions">
+                    <span id="pub-status-badge" class="status-badge">-</span>
+                    <button type="button" id="btn-public-print" class="btn btn-primary">
+                      🖨️ พิมพ์ / บันทึก PDF
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="score-cards-grid">
+                <div class="score-card">
+                  <span class="score-card-label">คะแนนตั้งต้น</span>
+                  <strong id="pub-score-base" class="score-card-value">100</strong>
+                </div>
+                <div class="score-card score-card-merit">
+                  <span class="score-card-label">คะแนนความดี</span>
+                  <strong id="pub-score-merit" class="score-card-value">+0</strong>
+                </div>
+                <div class="score-card score-card-demerit">
+                  <span class="score-card-label">คะแนนที่ถูกตัด</span>
+                  <strong id="pub-score-demerit" class="score-card-value">0</strong>
+                </div>
+                <div id="pub-score-net-card" class="score-card score-card-net">
+                  <span class="score-card-label">คะแนนคงเหลือสุทธิ</span>
+                  <strong id="pub-score-net" class="score-card-value">100</strong>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-toolbar">
+                  <div>
+                    <h3 class="card-title">ประวัติพฤติกรรม</h3>
+                    <p id="pub-record-count" class="card-subtitle">ทั้งหมด 0 รายการ</p>
+                  </div>
+                  <div class="filter-pills" role="group" aria-label="กรองประเภทพฤติกรรม">
+                    <button type="button" class="pill-btn active" data-pub-filter="all">ทั้งหมด</button>
+                    <button type="button" class="pill-btn" data-pub-filter="merit">ความดี (+)</button>
+                    <button type="button" class="pill-btn" data-pub-filter="demerit">ความผิด (-)</button>
+                  </div>
+                </div>
+
+                <div class="table-scroll" role="region" aria-label="ตารางประวัติพฤติกรรมนักเรียน" tabindex="0">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">วันเวลา</th>
+                        <th scope="col">พฤติกรรม</th>
+                        <th scope="col">รายละเอียด</th>
+                        <th scope="col" class="col-num">คะแนน</th>
+                        <th scope="col" id="pub-th-teacher">ครูผู้บันทึก</th>
+                        <th scope="col" id="pub-th-photo" class="col-center">หลักฐาน</th>
+                      </tr>
+                    </thead>
+                    <tbody id="pub-history-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- แท็บที่ 2: เข้าสู่ระบบครู -->
+        <div id="panel-teacher" role="tabpanel" aria-labelledby="tab-teacher" hidden>
+          <div class="tab-panel-body">
+            <div class="card login-card">
+              <h2 class="section-heading">เข้าสู่ระบบครู / ผู้ดูแล</h2>
+              <p class="section-desc">
+                เข้าสู่ระบบเพื่อบันทึกพฤติกรรมนักเรียน (เชื่อมฐานข้อมูลพะเยาทูแคร์โดยตรง), สรุปรายงานประจำวันส่ง LINE และพิมพ์ใบรายงาน A4
+              </p>
+
+              <form id="teacher-login-form" class="login-form" novalidate>
+                <div class="form-field">
+                  <label for="login-username" class="form-label">ชื่อผู้ใช้ (Username)</label>
+                  <input type="text" id="login-username" name="username" class="form-input" placeholder="กรอกชื่อผู้ใช้" autocomplete="username" required>
+                </div>
+
+                <div class="form-field">
+                  <label for="login-password" class="form-label">รหัสผ่าน (Password)</label>
+                  <input type="password" id="login-password" name="password" class="form-input" placeholder="กรอกรหัสผ่าน" autocomplete="current-password" required>
+                </div>
+
+                <div id="login-error" class="alert alert-error" role="alert" hidden></div>
+
+                <button type="submit" id="btn-login-submit" class="btn btn-primary btn-block btn-lg">
+                  เข้าสู่ระบบ
+                </button>
+              </form>
+
+              <div id="mock-login-hint" class="mock-hint-box" hidden>
+                <strong>บัญชีทดสอบ (Mock Mode):</strong> ชื่อผู้ใช้ <code>admin</code> รหัสผ่าน <code>1234</code>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         ส่วนที่ 2: แดชบอร์ดสำหรับครู (บันทึก + รายงานช่วงเย็น + พิมพ์ A4)
+         ========================================================= -->
+    <section id="teacher-dashboard-section" class="dashboard-section" hidden>
+      <!-- แถบคำสั่งหลักฝั่งครู -->
+      <div class="teacher-action-banner card">
+        <div class="teacher-action-text">
+          <h2 class="action-banner-title">จัดการพฤติกรรมนักเรียนและรายงานประจำวัน</h2>
+          <p class="action-banner-desc">
+            บันทึกข้อมูลตรงลงชีตพะเยาทูแคร์แบบไม่แก้โครงสร้างเดิม และคัดลอกสรุปช่วงเย็นส่งกลุ่ม LINE ได้ในคลิกเดียว
+          </p>
+        </div>
+        <div class="teacher-action-buttons">
+          <button type="button" id="btn-open-record-modal" class="btn btn-success btn-lg">
+            ➕ บันทึกพฤติกรรม
+          </button>
+          <button type="button" id="btn-open-daily-report" class="btn btn-line btn-lg">
+            📋 รายงานประจำวัน (ส่ง LINE)
+          </button>
+        </div>
+      </div>
+
+      <!-- การ์ดสรุปภาพรวมทั้งโรงเรียน -->
+      <div class="overview-grid">
+        <div class="stat-card">
+          <span class="stat-label">นักเรียนทั้งหมด</span>
+          <strong id="stat-total" class="stat-value">0</strong>
+          <span class="stat-foot">คน</span>
+        </div>
+        <div class="stat-card stat-normal">
+          <span class="stat-label">กลุ่มปกติ (80–100)</span>
+          <strong id="stat-normal" class="stat-value">0</strong>
+          <span class="stat-foot">คน</span>
+        </div>
+        <div class="stat-card stat-warning">
+          <span class="stat-label">กลุ่มเฝ้าระวัง (60–79)</span>
+          <strong id="stat-warning" class="stat-value">0</strong>
+          <span class="stat-foot">คน</span>
+        </div>
+        <div class="stat-card stat-critical">
+          <span class="stat-label">ต้องดูแลพิเศษ (&lt;60)</span>
+          <strong id="stat-critical" class="stat-value">0</strong>
+          <span class="stat-foot">คน</span>
+        </div>
+      </div>
+
+      <!-- แถบค้นหา กรอง และสั่งงานแบบกลุ่ม -->
+      <div class="card filter-card">
+        <div class="filter-grid">
+          <div class="form-field">
+            <label for="dash-search" class="form-label">ค้นหาด่วน</label>
+            <input type="search" id="dash-search" class="form-input" placeholder="พิมพ์ชื่อ-สกุล หรือ รหัสประจำตัว...">
+          </div>
+
+          <div class="form-field">
+            <label for="dash-grade" class="form-label">ระดับชั้น</label>
+            <select id="dash-grade" class="form-select">
+              <option value="all">ทุกระดับชั้น</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="dash-status" class="form-label">สถานะคะแนน</label>
+            <select id="dash-status" class="form-select">
+              <option value="all">ทุกสถานะ</option>
+              <option value="normal">ปกติ (80–100 คะแนน)</option>
+              <option value="warning">เฝ้าระวัง (60–79 คะแนน)</option>
+              <option value="critical">ต้องดูแลพิเศษ (ต่ำกว่า 60)</option>
+            </select>
+          </div>
+
+          <div class="form-field checkbox-field">
+            <label class="checkbox-label">
+              <input type="checkbox" id="dash-only-with-records">
+              <span>แสดงเฉพาะผู้ที่มีประวัติบันทึก</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="batch-bar">
+          <div class="batch-left">
+            <span id="dash-result-count" class="result-count">แสดง 0 จาก 0 คน</span>
+          </div>
+          <div class="batch-actions">
+            <button type="button" id="btn-record-selected" class="btn btn-success" disabled>
+              ➕ บันทึกให้ที่เลือก (<span id="record-selected-count">0</span>)
+            </button>
+            <button type="button" id="btn-print-selected" class="btn btn-primary" disabled>
+              🖨️ พิมพ์ที่เลือก (<span id="selected-count">0</span>)
+            </button>
+            <button type="button" id="btn-print-filtered" class="btn btn-outline">
+              🖨️ พิมพ์ตามตัวกรอง (<span id="filtered-count">0</span>)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ตารางรายชื่อนักเรียน -->
+      <div class="card">
+        <div class="table-scroll" role="region" aria-label="ตารางรายชื่อและคะแนนนักเรียน" tabindex="0">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col" class="col-check">
+                  <input type="checkbox" id="dash-select-all" aria-label="เลือกนักเรียนทั้งหมดในหน้านี้">
+                </th>
+                <th scope="col">รหัส</th>
+                <th scope="col">ชื่อ - นามสกุล</th>
+                <th scope="col">ชั้นปี</th>
+                <th scope="col" class="col-num">ความดี (+)</th>
+                <th scope="col" class="col-num">ถูกตัด (-)</th>
+                <th scope="col" id="th-sort-score" class="col-num" aria-sort="none">
+                  <button type="button" id="btn-sort-score" class="sort-btn">
+                    คะแนนคงเหลือ <span id="sort-indicator" aria-hidden="true">↕</span>
+                  </button>
+                </th>
+                <th scope="col" class="col-center">สถานะ</th>
+                <th scope="col" class="col-center">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="dash-students-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         ส่วนที่ 3: หน้าโปรไฟล์และประวัติพฤติกรรมรายคน (ฝั่งครู)
+         ========================================================= -->
+    <section id="teacher-profile-section" class="profile-section" hidden>
+      <div class="profile-topbar">
+        <button type="button" id="btn-back-dashboard" class="btn btn-outline">
+          ← กลับหน้ารายชื่อนักเรียน
+        </button>
+        <div class="profile-print-controls">
+          <button type="button" id="btn-profile-record" class="btn btn-success">
+            ➕ บันทึกพฤติกรรมคนนี้
+          </button>
+          <button type="button" id="btn-profile-print" class="btn btn-primary">
+            🖨️ พิมพ์รายงานรายคน
+          </button>
+        </div>
+      </div>
+
+      <div class="card student-header-card">
+        <div class="student-identity">
+          <div>
+            <div class="student-eyebrow">โปรไฟล์พฤติกรรมนักเรียน</div>
+            <h2 id="prof-student-name" class="student-fullname">-</h2>
+            <div class="student-submeta">
+              <span>รหัสประจำตัว: <strong id="prof-student-id">-</strong></span>
+              <span class="dot-sep" aria-hidden="true">•</span>
+              <span>ระดับชั้น: <strong id="prof-student-grade">-</strong></span>
+            </div>
+          </div>
+          <div>
+            <span id="prof-status-badge" class="status-badge">-</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="score-cards-grid">
+        <div class="score-card">
+          <span class="score-card-label">คะแนนตั้งต้น</span>
+          <strong id="prof-score-base" class="score-card-value">100</strong>
+        </div>
+        <div class="score-card score-card-merit">
+          <span class="score-card-label">คะแนนความดี</span>
+          <strong id="prof-score-merit" class="score-card-value">+0</strong>
+        </div>
+        <div class="score-card score-card-demerit">
+          <span class="score-card-label">คะแนนที่ถูกตัด</span>
+          <strong id="prof-score-demerit" class="score-card-value">0</strong>
+        </div>
+        <div id="prof-score-net-card" class="score-card score-card-net">
+          <span class="score-card-label">คะแนนคงเหลือสุทธิ</span>
+          <strong id="prof-score-net" class="score-card-value">100</strong>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-toolbar profile-filters">
+          <div>
+            <h3 class="card-title">ประวัติพฤติกรรมรายบุคคล</h3>
+            <p id="prof-record-count" class="card-subtitle">ทั้งหมด 0 รายการ</p>
+          </div>
+          <div class="profile-filter-controls">
+            <div class="date-range-group">
+              <label for="prof-date-start" class="sr-only">ตั้งแต่วันที่</label>
+              <input type="date" id="prof-date-start" class="form-input form-input-sm" title="ตั้งแต่วันที่">
+              <span class="date-sep">ถึง</span>
+              <label for="prof-date-end" class="sr-only">ถึงวันที่</label>
+              <input type="date" id="prof-date-end" class="form-input form-input-sm" title="ถึงวันที่">
+            </div>
+
+            <div class="filter-pills" role="group" aria-label="กรองประเภทพฤติกรรม">
+              <button type="button" class="pill-btn active" data-prof-filter="all">ทั้งหมด</button>
+              <button type="button" class="pill-btn" data-prof-filter="merit">ความดี (+)</button>
+              <button type="button" class="pill-btn" data-prof-filter="demerit">ความผิด (-)</button>
+            </div>
+
+            <button type="button" id="btn-prof-reset-filter" class="btn btn-outline btn-sm">ล้างตัวกรอง</button>
+          </div>
+        </div>
+
+        <div class="table-scroll" role="region" aria-label="ตารางประวัติพฤติกรรมนักเรียนรายบุคคล" tabindex="0">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">วันเวลา</th>
+                <th scope="col">พฤติกรรม</th>
+                <th scope="col">รายละเอียด</th>
+                <th scope="col" class="col-num">คะแนน</th>
+                <th scope="col">ครูผู้บันทึก</th>
+                <th scope="col" class="col-center">รูปหลักฐาน</th>
+              </tr>
+            </thead>
+            <tbody id="prof-history-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ตัวแสดงสถานะโหลด -->
+    <div id="loading-overlay" class="loading-overlay" hidden aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loading-text">กำลังโหลดข้อมูล...</p>
+    </div>
+  </main>
+
+  <footer class="site-footer no-print">
+    <div class="container">
+      <p id="footer-text">ระบบบันทึกและรายงานพฤติกรรมนักเรียน — โรงเรียนราชานุเคราะห์</p>
+    </div>
+  </footer>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast no-print" role="status" aria-live="polite" hidden></div>
+
+  <!-- =========================================================
+       Modal 1: บันทึกพฤติกรรมนักเรียน (รายคน / หลายคนพร้อมกัน)
+       ========================================================= -->
+  <dialog id="record-modal" class="app-modal no-print" closedby="any" aria-labelledby="record-modal-title">
+    <div class="app-modal-header">
+      <div>
+        <h2 id="record-modal-title" class="app-modal-title">บันทึกพฤติกรรมนักเรียน</h2>
+        <p class="app-modal-subtitle">บันทึกลงแท็บ <code>kanan</code> ของพะเยาทูแคร์โดยตรง — ผู้บันทึก: <strong id="rec-teacher-name">-</strong></p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn-icon-close" aria-label="ปิดหน้าต่างบันทึกพฤติกรรม">✕</button>
+      </form>
+    </div>
+
+    <form id="record-behavior-form" class="app-modal-body" novalidate>
+      <!-- ประเภทพฤติกรรม -->
+      <div class="form-field">
+        <span class="form-label">ประเภทพฤติกรรม</span>
+        <div class="type-toggle-group" role="radiogroup" aria-label="ประเภทพฤติกรรม">
+          <button type="button" class="type-toggle-btn type-demerit active" data-rec-type="demerit">
+            ⚠️ ความผิด / ตัดคะแนน (-)
+          </button>
+          <button type="button" class="type-toggle-btn type-merit" data-rec-type="merit">
+            🌟 ความดี / เพิ่มคะแนน (+)
+          </button>
+        </div>
+      </div>
+
+      <!-- เลือกนักเรียน (รองรับหลายคนพร้อมกัน) -->
+      <div class="form-field">
+        <div class="field-label-row">
+          <label for="rec-student-search" class="form-label">
+            นักเรียนที่ต้องการบันทึก (<span id="rec-selected-count">0</span> คน)
+          </label>
+          <div class="mini-actions">
+            <button type="button" id="btn-rec-select-visible" class="link-btn">เลือกทั้งหมดที่แสดง</button>
+            <button type="button" id="btn-rec-clear-students" class="link-btn link-btn-danger">ล้างที่เลือก</button>
+          </div>
+        </div>
+
+        <div id="rec-selected-chips" class="selected-chips-wrap"></div>
+
+        <div class="picker-toolbar">
+          <select id="rec-grade-filter" class="form-select form-select-sm" aria-label="กรองระดับชั้น">
+            <option value="all">ทุกระดับชั้น</option>
+          </select>
+          <input type="search" id="rec-student-search" class="form-input form-input-sm" placeholder="ค้นหาชื่อ หรือ รหัสนักเรียน...">
+        </div>
+
+        <div id="rec-student-list" class="student-picker-list" role="group" aria-label="รายชื่อนักเรียน"></div>
+      </div>
+
+      <!-- รายการพฤติกรรมจาก DropdownA / DropdownB -->
+      <div class="form-field">
+        <label for="rec-behavior-select" class="form-label">รายการพฤติกรรม (อ้างอิงเกณฑ์เขต)</label>
+        <select id="rec-behavior-select" class="form-select" required></select>
+      </div>
+
+      <div id="rec-custom-title-wrap" class="form-field" hidden>
+        <label for="rec-custom-title" class="form-label">ระบุหัวข้อพฤติกรรมเอง</label>
+        <input type="text" id="rec-custom-title" class="form-input" placeholder="พิมพ์หัวข้อพฤติกรรม...">
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-field">
+          <label for="rec-points" class="form-label">จำนวนคะแนน (<span id="rec-points-sign-label">หัก -</span>)</label>
+          <div class="points-input-wrap">
+            <input type="number" id="rec-points" class="form-input" min="1" max="100" step="1" value="5" required>
+            <span id="rec-points-preview" class="points-preview-pill points-demerit">-5</span>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="rec-datetime" class="form-label">วันและเวลาที่เกิดเหตุ</label>
+          <input type="datetime-local" id="rec-datetime" class="form-input" required>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="rec-detail" class="form-label">รายละเอียดเพิ่มเติม (ไม่บังคับ)</label>
+        <textarea id="rec-detail" class="form-textarea" rows="2" placeholder="เช่น ทรงผมผิดระเบียบ, ช่วยจัดห้องสมุดหลังเลิกเรียน..."></textarea>
+      </div>
+
+      <!-- แนบรูปภาพหลักฐาน -->
+      <div class="form-field">
+        <label for="rec-photo-input" class="form-label">รูปภาพหลักฐาน (ไม่บังคับ — ย่อขนาดอัตโนมัติก่อนส่ง)</label>
+        <div class="photo-upload-row">
+          <input type="file" id="rec-photo-input" class="form-input form-input-sm" accept="image/*" capture="environment">
+          <button type="button" id="btn-rec-clear-photo" class="btn btn-outline btn-sm" hidden>ลบรูป</button>
+        </div>
+        <div id="rec-photo-preview-wrap" class="photo-preview-wrap" hidden>
+          <img id="rec-photo-preview" class="photo-preview-img" src="" alt="ตัวอย่างรูปหลักฐาน">
+          <span id="rec-photo-meta" class="photo-preview-meta"></span>
+        </div>
+      </div>
+
+      <div id="rec-form-error" class="alert alert-error" role="alert" hidden></div>
+
+      <div class="app-modal-footer">
+        <button type="button" id="btn-rec-cancel" class="btn btn-outline">ยกเลิก</button>
+        <button type="submit" id="btn-rec-submit" class="btn btn-success btn-lg">
+          💾 บันทึกพฤติกรรม
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- =========================================================
+       Modal 2: รายงานสรุปพฤติกรรมประจำวันช่วงเย็น (คัดลอกส่ง LINE / บันทึก PNG)
+       ========================================================= -->
+  <dialog id="daily-report-modal" class="app-modal no-print" closedby="any" aria-labelledby="daily-report-title">
+    <div class="app-modal-header">
+      <div>
+        <h2 id="daily-report-title" class="app-modal-title">รายงานสรุปพฤติกรรมประจำวัน (ส่ง LINE)</h2>
+        <p class="app-modal-subtitle">คัดลอกข้อความหรือบันทึกภาพสรุปส่งเข้ากลุ่ม LINE โรงเรียนช่วงเย็นหลังเลิกเรียน</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn-icon-close" aria-label="ปิดหน้าต่างรายงานประจำวัน">✕</button>
+      </form>
+    </div>
+
+    <div class="app-modal-body">
+      <div class="report-controls-bar">
+        <div class="form-field">
+          <label for="report-date" class="form-label">วันที่ต้องการสรุป</label>
+          <input type="date" id="report-date" class="form-input form-input-sm">
+        </div>
+        <div class="quick-date-btns">
+          <button type="button" class="chip-btn" data-quick-date="today">วันนี้</button>
+          <button type="button" class="chip-btn" data-quick-date="yesterday">เมื่อวาน</button>
+          <button type="button" class="chip-btn" data-quick-date="latest">วันล่าสุดที่มีข้อมูล</button>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <span class="form-label">เลือกระดับชั้นที่ต้องการสรุป</span>
+        <div id="report-grade-btns" class="report-grade-btns" role="group" aria-label="เลือกระดับชั้นสำหรับรายงานส่ง LINE"></div>
+      </div>
+
+      <div class="report-options-row">
+        <label class="checkbox-label">
+          <input type="checkbox" id="report-opt-names" checked>
+          <span>แสดงรายชื่อนักเรียนในข้อความ</span>
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" id="report-opt-watchlist" checked>
+          <span>สรุปนักเรียนกลุ่มเฝ้าระวัง (&lt;80)</span>
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" id="report-opt-link" checked>
+          <span>แนบลิงก์เว็บตรวจสอบคะแนน</span>
+        </label>
+      </div>
+
+      <div class="report-mini-stats">
+        <div class="mini-stat">
+          <span>รายการวันนี้</span>
+          <strong id="rep-stat-total">0</strong>
+        </div>
+        <div class="mini-stat mini-stat-merit">
+          <span>ความดี (+)</span>
+          <strong id="rep-stat-merit">0</strong>
+        </div>
+        <div class="mini-stat mini-stat-demerit">
+          <span>ความผิด (-)</span>
+          <strong id="rep-stat-demerit">0</strong>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="daily-report-textarea" class="form-label">ข้อความสรุปพร้อมส่ง LINE (แก้ไขเพิ่มเติมก่อนคัดลอกได้)</label>
+        <textarea id="daily-report-textarea" class="report-preview-textarea" rows="12"></textarea>
+      </div>
+
+      <div class="app-modal-footer">
+        <button type="button" id="btn-download-report-png" class="btn btn-outline">
+          🖼️ บันทึกภาพสรุป (PNG)
+        </button>
+        <button type="button" id="btn-copy-daily-report" class="btn btn-line btn-lg">
+          📋 คัดลอกข้อความส่ง LINE
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- =========================================================
+       Modal Lightbox สำหรับเปิดดูรูปภาพหลักฐาน
+       ========================================================= -->
+  <dialog id="photo-modal" class="photo-modal no-print" closedby="any" aria-labelledby="photo-modal-title">
+    <div class="photo-modal-header">
+      <h1 id="photo-modal-title" class="photo-modal-title">รูปภาพหลักฐาน</h1>
+      <form method="dialog">
+        <button type="submit" class="btn-icon-close" aria-label="ปิดหน้าต่างรูปภาพ">✕</button>
+      </form>
+    </div>
+    <div class="photo-modal-body">
+      <img id="photo-modal-img" class="photo-modal-img" src="" alt="รูปภาพหลักฐานพฤติกรรม">
+      <p id="photo-modal-caption" class="photo-modal-caption"></p>
+    </div>
+    <div class="photo-modal-footer">
+      <a id="photo-modal-link" class="btn btn-outline btn-sm" href="#" target="_blank" rel="noopener noreferrer">
+        เปิดรูปต้นฉบับในแท็บใหม่ ↗
+      </a>
+      <form method="dialog">
+        <button type="submit" class="btn btn-primary btn-sm" autofocus>ปิด</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- พื้นที่สำหรับพิมพ์ใบรายงาน A4 -->
+  <div id="print-area" class="print-area" aria-hidden="true"></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
